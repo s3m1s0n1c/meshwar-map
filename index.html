@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MeshCore Wardrive Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #121212;
+            color: #ffffff;
+        }
+        
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 1000;
+            min-width: 250px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+        
+        .info-panel h2 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #00e676;
+        }
+        
+        .stat {
+            margin: 8px 0;
+            font-size: 14px;
+        }
+        
+        .stat-label {
+            color: #aaa;
+            display: inline-block;
+            width: 120px;
+        }
+        
+        .stat-value {
+            color: #fff;
+            font-weight: 500;
+        }
+        
+        .layer-toggles {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #444;
+        }
+        
+        .toggle-item {
+            display: flex;
+            align-items: center;
+            margin: 6px 0;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .toggle-item input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        
+        .toggle-item label {
+            cursor: pointer;
+            font-size: 13px;
+        }
+        
+        
+        .legend {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #444;
+        }
+        
+        .legend-title {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #aaa;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 4px 0;
+            font-size: 11px;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 2px;
+            margin-right: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        body.light-theme .legend {
+            border-top-color: #ddd;
+        }
+        
+        body.light-theme .legend-title {
+            color: #666;
+        }
+        
+        body.light-theme .legend-color {
+            border-color: rgba(0, 0, 0, 0.2);
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 18px;
+            color: #00e676;
+            z-index: 2000;
+        }
+        
+        /* Popup styling */
+        .leaflet-popup-content-wrapper {
+            background: #1e1e1e;
+            color: #fff;
+            border-radius: 8px;
+        }
+        
+        .leaflet-popup-tip {
+            background: #1e1e1e;
+        }
+        
+        .popup-content {
+            padding: 5px;
+        }
+        
+        .popup-content div {
+            margin: 5px 0;
+            font-size: 13px;
+        }
+        
+        .popup-label {
+            color: #aaa;
+            display: inline-block;
+            width: 80px;
+        }
+        
+        /* Theme toggle button */
+        .theme-toggle {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 10px;
+            border-radius: 8px;
+            z-index: 1000;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            transition: background 0.3s;
+        }
+        
+        .theme-toggle:hover {
+            background: rgba(50, 50, 50, 0.95);
+        }
+        
+        .theme-toggle-icon {
+            font-size: 24px;
+        }
+        
+        /* Light theme styles */
+        body.light-theme {
+            background: #f5f5f5;
+            color: #000000;
+        }
+        
+        body.light-theme .info-panel {
+            background: rgba(255, 255, 255, 0.95);
+            color: #000000;
+        }
+        
+        body.light-theme .info-panel h2 {
+            color: #00c853;
+        }
+        
+        body.light-theme .stat-label {
+            color: #666;
+        }
+        
+        body.light-theme .stat-value {
+            color: #000;
+        }
+        
+        body.light-theme .layer-toggles {
+            border-top-color: #ddd;
+        }
+        
+        body.light-theme .theme-toggle {
+            background: rgba(255, 255, 255, 0.95);
+            color: #000;
+        }
+        
+        body.light-theme .theme-toggle:hover {
+            background: rgba(240, 240, 240, 0.95);
+        }
+        
+        body.light-theme .leaflet-popup-content-wrapper {
+            background: #ffffff;
+            color: #000;
+        }
+        
+        body.light-theme .leaflet-popup-tip {
+            background: #ffffff;
+        }
+        
+        body.light-theme .popup-label {
+            color: #666;
+        }
+        
+        /* Clickable repeater links */
+        .repeater-link {
+            color: #00e676;
+            cursor: pointer;
+            text-decoration: underline;
+            margin: 0 2px;
+        }
+        
+        .repeater-link:hover {
+            color: #00ff88;
+        }
+        
+        body.light-theme .repeater-link {
+            color: #00c853;
+        }
+        
+        body.light-theme .repeater-link:hover {
+            color: #00a03e;
+        }
+        
+        /* Modal for repeater details */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 10000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+        }
+        
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: #1e1e1e;
+            color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+        
+        body.light-theme .modal-content {
+            background: #ffffff;
+            color: #000;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #444;
+        }
+        
+        body.light-theme .modal-header {
+            border-bottom-color: #ddd;
+        }
+        
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #00e676;
+        }
+        
+        body.light-theme .modal-title {
+            color: #00c853;
+        }
+        
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: #aaa;
+            font-size: 28px;
+            cursor: pointer;
+            line-height: 1;
+            padding: 0;
+        }
+        
+        .modal-close:hover {
+            color: #fff;
+        }
+        
+        body.light-theme .modal-close:hover {
+            color: #000;
+        }
+        
+        .signal-entry {
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(0, 230, 118, 0.1);
+            border-radius: 4px;
+            border-left: 3px solid #00e676;
+        }
+        
+        body.light-theme .signal-entry {
+            background: rgba(0, 200, 83, 0.1);
+            border-left-color: #00c853;
+        }
+        
+        .signal-entry div {
+            margin: 4px 0;
+            font-size: 13px;
+        }
+        
+        .signal-label {
+            color: #aaa;
+            display: inline-block;
+            width: 80px;
+        }
+        
+        body.light-theme .signal-label {
+            color: #666;
+        }
+        
+        .resolution-select {
+            width: 100%;
+            padding: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        
+        .resolution-select option {
+            background: #2a2a2a;
+            color: #fff;
+        }
+        
+        body.light-theme .resolution-select {
+            background: rgba(0, 0, 0, 0.05);
+            color: #000;
+            border-color: rgba(0, 0, 0, 0.2);
+        }
+        
+        body.light-theme .resolution-select option {
+            background: #ffffff;
+            color: #000;
+        }
+        
+        /* Measure tool */
+        .measure-control {
+            position: absolute;
+            top: 80px;
+            right: 10px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 10px;
+            border-radius: 8px;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            min-width: 200px;
+        }
+        
+        body.light-theme .measure-control {
+            background: rgba(255, 255, 255, 0.95);
+        }
+        
+        .measure-btn {
+            width: 100%;
+            padding: 8px;
+            background: #00e676;
+            color: #000;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: background 0.3s;
+        }
+        
+        .measure-btn:hover {
+            background: #00c853;
+        }
+        
+        .measure-btn.active {
+            background: #ff5252;
+        }
+        
+        .measure-btn.active:hover {
+            background: #ff1744;
+        }
+        
+        .unit-selector {
+            margin-top: 8px;
+            display: flex;
+            gap: 4px;
+        }
+        
+        .unit-btn {
+            flex: 1;
+            padding: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.3s;
+        }
+        
+        body.light-theme .unit-btn {
+            background: rgba(0, 0, 0, 0.05);
+            color: #000;
+            border-color: rgba(0, 0, 0, 0.2);
+        }
+        
+        .unit-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        body.light-theme .unit-btn:hover {
+            background: rgba(0, 0, 0, 0.1);
+        }
+        
+        .unit-btn.active {
+            background: #00e676;
+            color: #000;
+            border-color: #00e676;
+        }
+        
+        .measure-info {
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(0, 230, 118, 0.1);
+            border-radius: 4px;
+            font-size: 12px;
+            text-align: center;
+            display: none;
+        }
+        
+        .measure-info.show {
+            display: block;
+        }
+        
+        .measure-distance {
+            font-size: 18px;
+            font-weight: 700;
+            color: #00e676;
+            margin: 4px 0;
+        }
+        
+        body.light-theme .measure-distance {
+            color: #00c853;
+        }
+        
+        /* Mobile-friendly controls */
+        .menu-button {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 12px;
+            border-radius: 8px;
+            z-index: 1001;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            font-size: 24px;
+            line-height: 1;
+            transition: background 0.3s;
+        }
+        
+        .menu-button:hover {
+            background: rgba(50, 50, 50, 0.95);
+        }
+        
+        body.light-theme .menu-button {
+            background: rgba(255, 255, 255, 0.95);
+        }
+        
+        body.light-theme .menu-button:hover {
+            background: rgba(240, 240, 240, 0.95);
+        }
+        
+        .info-panel {
+            top: 70px;
+            max-height: calc(100vh - 140px);
+            overflow-y: auto;
+            transition: transform 0.3s, opacity 0.3s;
+        }
+        
+        .info-panel.hidden {
+            transform: translateX(-110%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .measure-control {
+            top: 70px;
+            right: 10px;
+            transition: transform 0.3s, opacity 0.3s;
+        }
+        
+        .measure-control.hidden {
+            transform: translateX(110%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .theme-toggle {
+            top: 10px;
+            right: 60px;
+        }
+        
+        .tools-button {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(30, 30, 30, 0.95);
+            padding: 12px;
+            border-radius: 8px;
+            z-index: 1001;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            font-size: 24px;
+            line-height: 1;
+            transition: background 0.3s;
+        }
+        
+        .tools-button:hover {
+            background: rgba(50, 50, 50, 0.95);
+        }
+        
+        body.light-theme .tools-button {
+            background: rgba(255, 255, 255, 0.95);
+        }
+        
+        body.light-theme .tools-button:hover {
+            background: rgba(240, 240, 240, 0.95);
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            .info-panel {
+                min-width: calc(100vw - 20px);
+                left: 10px;
+                right: 10px;
+            }
+            
+            .measure-control {
+                min-width: calc(100vw - 20px);
+                left: 10px;
+                right: 10px;
+            }
+            
+            .theme-toggle {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading">Loading wardrive data...</div>
+    
+    <div id="map"></div>
+    
+    <div class="menu-button" onclick="toggleInfoPanel()" title="Toggle info panel">
+        ☰
+    </div>
+    
+    <div class="tools-button" onclick="toggleToolsPanel()" title="Toggle tools">
+        🛠️
+    </div>
+    
+    <div class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark theme">
+        <span class="theme-toggle-icon" id="theme-icon">☀️</span>
+    </div>
+    
+    <div class="measure-control hidden" id="measure-control">
+        <button class="measure-btn" id="measure-btn" onclick="toggleMeasure()">📏 Measure Distance</button>
+        <div class="unit-selector">
+            <button class="unit-btn active" data-unit="km" onclick="setUnit('km')">km</button>
+            <button class="unit-btn" data-unit="mi" onclick="setUnit('mi')">mi</button>
+            <button class="unit-btn" data-unit="m" onclick="setUnit('m')">m</button>
+            <button class="unit-btn" data-unit="ft" onclick="setUnit('ft')">ft</button>
+        </div>
+        <div class="measure-info" id="measure-info">
+            <div style="font-size: 11px; color: #aaa;">Distance</div>
+            <div class="measure-distance" id="measure-distance">0 km</div>
+        </div>
+    </div>
+    
+    <div class="info-panel hidden" id="info-panel">
+        <h2>📡 MeshCore Wardrive</h2>
+        <div class="stat">
+            <span class="stat-label">Total Samples:</span>
+            <span class="stat-value" id="total-samples">0</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Total Repeaters Heard:</span>
+            <span class="stat-value" id="unique-nodes">0</span>
+        </div>
+        <div class="stat">
+            <span class="stat-label">Last Update:</span>
+            <span class="stat-value" id="last-update">Never</span>
+        </div>
+        
+        <div class="layer-toggles">
+            <div class="toggle-item">
+                <input type="checkbox" id="toggle-coverage" checked onchange="toggleCoverage()">
+                <label for="toggle-coverage">Show Coverage</label>
+            </div>
+        </div>
+        
+        <div class="layer-toggles">
+            <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #aaa;">Coverage Resolution</div>
+            <select id="resolution-selector" onchange="changeResolution()" class="resolution-select">
+                <option value="4">Regional (~20km)</option>
+                <option value="5">City-level (~5km)</option>
+                <option value="6" selected>Neighborhood (~1.2km)</option>
+                <option value="7">Street-level (~153m)</option>
+                <option value="8">Building-level (~38m)</option>
+            </select>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-title">Coverage Quality</div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #00ff00;"></div>
+                <span>≥80% - Very Reliable</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #88ff00;"></div>
+                <span>50-80% - Usually Works</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffff00;"></div>
+                <span>30-50% - Spotty</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffaa00;"></div>
+                <span>10-30% - Rarely Works</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff0000;"></div>
+                <span>&lt;10% - Dead Zone</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #cccccc;"></div>
+                <span>No Ping Data</span>
+            </div>
+            
+            <div class="legend-title" style="margin-top: 10px;">Data Freshness</div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #00ff00; opacity: 1.0; border: 2px solid #00ff00;"></div>
+                <span>Live (&lt;7 days)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffff00; opacity: 0.8; border: 2px solid #ffff00;"></div>
+                <span>Recent (7-30 days)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #888; opacity: 0.6; border: 2px dashed #888;"></div>
+                <span>Last Known (&gt;30 days)</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal for repeater signal details -->
+    <div class="modal" id="signal-modal" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <div class="modal-title" id="modal-title">Repeater Signals</div>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modal-body">
+                <!-- Signal entries will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Simple geohash implementation
+        const Geohash = {
+            base32: '0123456789bcdefghjkmnpqrstuvwxyz',
+            
+            encode: function(lat, lon, precision) {
+                let idx = 0;
+                let bit = 0;
+                let evenBit = true;
+                let geohash = '';
+                let latMin = -90, latMax = 90;
+                let lonMin = -180, lonMax = 180;
+                
+                while (geohash.length < precision) {
+                    if (evenBit) {
+                        const lonMid = (lonMin + lonMax) / 2;
+                        if (lon > lonMid) {
+                            idx |= (1 << (4 - bit));
+                            lonMin = lonMid;
+                        } else {
+                            lonMax = lonMid;
+                        }
+                    } else {
+                        const latMid = (latMin + latMax) / 2;
+                        if (lat > latMid) {
+                            idx |= (1 << (4 - bit));
+                            latMin = latMid;
+                        } else {
+                            latMax = latMid;
+                        }
+                    }
+                    evenBit = !evenBit;
+                    
+                    if (bit < 4) {
+                        bit++;
+                    } else {
+                        geohash += this.base32[idx];
+                        bit = 0;
+                        idx = 0;
+                    }
+                }
+                
+                return geohash;
+            },
+            
+            bounds: function(geohash) {
+                let evenBit = true;
+                let latMin = -90, latMax = 90;
+                let lonMin = -180, lonMax = 180;
+                
+                for (let i = 0; i < geohash.length; i++) {
+                    const chr = geohash[i];
+                    const idx = this.base32.indexOf(chr);
+                    
+                    for (let n = 4; n >= 0; n--) {
+                        const bitN = (idx >> n) & 1;
+                        if (evenBit) {
+                            const lonMid = (lonMin + lonMax) / 2;
+                            if (bitN === 1) {
+                                lonMin = lonMid;
+                            } else {
+                                lonMax = lonMid;
+                            }
+                        } else {
+                            const latMid = (latMin + latMax) / 2;
+                            if (bitN === 1) {
+                                latMin = latMid;
+                            } else {
+                                latMax = latMid;
+                            }
+                        }
+                        evenBit = !evenBit;
+                    }
+                }
+                
+                return {
+                    sw: { lat: latMin, lon: lonMin },
+                    ne: { lat: latMax, lon: lonMax }
+                };
+            }
+        };
+        // Theme management
+        let isDarkTheme = true;
+        let tileLayer = null;
+        
+        // Load theme preference from localStorage
+        const savedTheme = localStorage.getItem('mapTheme') || 'dark';
+        if (savedTheme === 'light') {
+            isDarkTheme = false;
+            document.body.classList.add('light-theme');
+        }
+        
+        function toggleTheme() {
+            isDarkTheme = !isDarkTheme;
+            document.body.classList.toggle('light-theme');
+            updateThemeIcon();
+            updateMapTiles();
+            localStorage.setItem('mapTheme', isDarkTheme ? 'dark' : 'light');
+        }
+        
+        function toggleInfoPanel() {
+            const panel = document.getElementById('info-panel');
+            panel.classList.toggle('hidden');
+        }
+        
+        function toggleToolsPanel() {
+            const panel = document.getElementById('measure-control');
+            panel.classList.toggle('hidden');
+        }
+        
+        function updateThemeIcon() {
+            const icon = document.getElementById('theme-icon');
+            icon.textContent = isDarkTheme ? '☀️' : '🌙';
+        }
+        
+        function updateMapTiles() {
+            if (tileLayer) {
+                map.removeLayer(tileLayer);
+            }
+            
+            if (isDarkTheme) {
+                tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                    subdomains: 'abcd',
+                    maxZoom: 19
+                });
+            } else {
+                tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 19
+                });
+            }
+            
+            tileLayer.addTo(map);
+        }
+        
+        // Initialize map
+        const map = L.map('map', {
+            center: [47.6062, -122.3321],
+            zoom: 10,
+            worldCopyJump: false,
+            maxBounds: [[-90, -180], [90, 180]],
+            maxBoundsViscosity: 1.0
+        });
+        
+        // Apply initial theme
+        updateMapTiles();
+        updateThemeIcon();
+        
+        // Layer groups
+        const coverageLayer = L.layerGroup().addTo(map);
+        const measureLayer = L.layerGroup().addTo(map);
+        
+        // Coverage resolution setting
+        let coveragePrecision = 6; // Default
+        let cachedSamples = null; // Cache samples for resolution changes
+        
+        // Measure tool state
+        let measureActive = false;
+        let measurePoints = [];
+        let measureUnit = 'km';
+        let measureMarkers = [];
+        let measureLine = null;
+        
+        // Calculate distance between two points (Haversine formula)
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth's radius in kilometers
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c; // Distance in kilometers
+        }
+        
+        // Convert distance to selected unit
+        function convertDistance(distanceKm) {
+            switch(measureUnit) {
+                case 'mi': return distanceKm * 0.621371;
+                case 'm': return distanceKm * 1000;
+                case 'ft': return distanceKm * 3280.84;
+                default: return distanceKm;
+            }
+        }
+        
+        // Format distance with unit
+        function formatDistance(distanceKm) {
+            const converted = convertDistance(distanceKm);
+            let formatted;
+            
+            if (measureUnit === 'm' || measureUnit === 'ft') {
+                formatted = Math.round(converted).toLocaleString();
+            } else {
+                formatted = converted.toFixed(2);
+            }
+            
+            return `${formatted} ${measureUnit}`;
+        }
+        
+        // Update distance display
+        function updateMeasureDisplay() {
+            if (measurePoints.length === 2) {
+                const distance = calculateDistance(
+                    measurePoints[0].lat, measurePoints[0].lng,
+                    measurePoints[1].lat, measurePoints[1].lng
+                );
+                document.getElementById('measure-distance').textContent = formatDistance(distance);
+                document.getElementById('measure-info').classList.add('show');
+            } else {
+                document.getElementById('measure-info').classList.remove('show');
+            }
+        }
+        
+        // Toggle measure mode
+        function toggleMeasure() {
+            measureActive = !measureActive;
+            const btn = document.getElementById('measure-btn');
+            
+            if (measureActive) {
+                btn.classList.add('active');
+                btn.textContent = '✕ Cancel Measure';
+                map.getContainer().style.cursor = 'crosshair';
+            } else {
+                btn.classList.remove('active');
+                btn.textContent = '📏 Measure Distance';
+                map.getContainer().style.cursor = '';
+                clearMeasure();
+            }
+        }
+        
+        // Clear measure points
+        function clearMeasure() {
+            measurePoints = [];
+            measureMarkers.forEach(marker => measureLayer.removeLayer(marker));
+            measureMarkers = [];
+            if (measureLine) {
+                measureLayer.removeLayer(measureLine);
+                measureLine = null;
+            }
+            updateMeasureDisplay();
+        }
+        
+        // Set unit
+        function setUnit(unit) {
+            measureUnit = unit;
+            document.querySelectorAll('.unit-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.unit === unit);
+            });
+            updateMeasureDisplay();
+        }
+        
+        // Handle map clicks for measuring
+        map.on('click', function(e) {
+            if (!measureActive) return;
+            
+            if (measurePoints.length < 2) {
+                measurePoints.push(e.latlng);
+                
+                // Add marker
+                const marker = L.circleMarker(e.latlng, {
+                    radius: 6,
+                    fillColor: '#00e676',
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 1
+                });
+                
+                const label = measurePoints.length === 1 ? 'Point A' : 'Point B';
+                marker.bindPopup(label).openPopup();
+                measureMarkers.push(marker);
+                measureLayer.addLayer(marker);
+                
+                // Draw line if we have 2 points
+                if (measurePoints.length === 2) {
+                    measureLine = L.polyline(measurePoints, {
+                        color: '#00e676',
+                        weight: 3,
+                        opacity: 0.8,
+                        dashArray: '10, 5'
+                    });
+                    measureLayer.addLayer(measureLine);
+                    updateMeasureDisplay();
+                    
+                    // Keep measurement active - user can manually cancel or start new measurement
+                    // Clicking the button again will clear and allow new measurement
+                }
+            }
+        });
+        
+        // Toggle functions
+        function toggleCoverage() {
+            if (document.getElementById('toggle-coverage').checked) {
+                map.addLayer(coverageLayer);
+            } else {
+                map.removeLayer(coverageLayer);
+            }
+        }
+        
+        function changeResolution() {
+            const selector = document.getElementById('resolution-selector');
+            const newPrecision = parseInt(selector.value);
+            coveragePrecision = newPrecision; // Save the new precision
+            
+            // Re-aggregate and redraw if we have cached coverage
+            if (cachedSamples) {
+                renderCoverageAtPrecision(cachedSamples, newPrecision);
+            }
+        }
+        
+        // Re-aggregate coverage cells at different precision
+        function renderCoverageAtPrecision(storedCoverage, targetPrecision) {
+            // Clear existing coverage layer
+            coverageLayer.clearLayers();
+            
+            // Group cells by target precision geohash
+            const aggregated = {};
+            
+            Object.entries(storedCoverage).forEach(([hash, cell]) => {
+                // Get center point of original hash
+                const bounds = Geohash.bounds(hash);
+                const centerLat = (bounds.sw.lat + bounds.ne.lat) / 2;
+                const centerLon = (bounds.sw.lon + bounds.ne.lon) / 2;
+                
+                // Re-encode at target precision
+                const newHash = Geohash.encode(centerLat, centerLon, targetPrecision);
+                
+                if (!aggregated[newHash]) {
+                    aggregated[newHash] = {
+                        received: 0,
+                        lost: 0,
+                        samples: 0,
+                        repeaters: {},
+                        lastUpdate: cell.lastUpdate
+                    };
+                }
+                
+                // Merge data
+                aggregated[newHash].received += cell.received || 0;
+                aggregated[newHash].lost += cell.lost || 0;
+                aggregated[newHash].samples += cell.samples || 0;
+                
+                // Merge repeaters data (keep most recent for each)
+                if (cell.repeaters && typeof cell.repeaters === 'object') {
+                    Object.entries(cell.repeaters).forEach(([nodeId, repeaterData]) => {
+                        const existingTime = aggregated[newHash].repeaters[nodeId]?.lastSeen || '';
+                        const newTime = repeaterData.lastSeen || '';
+                        // If no existing data or new data is more recent, update
+                        if (!existingTime || newTime > existingTime) {
+                            aggregated[newHash].repeaters[nodeId] = repeaterData;
+                        }
+                    });
+                }
+                
+                // Keep most recent timestamp
+                if (cell.lastUpdate > aggregated[newHash].lastUpdate) {
+                    aggregated[newHash].lastUpdate = cell.lastUpdate;
+                }
+            });
+            
+            // Convert nodes Sets to arrays and render
+            Object.entries(aggregated).forEach(([hash, cell]) => {
+                const bounds = geohashToBounds(hash);
+                const daysOld = ageInDays(cell.lastUpdate);
+                const freshness = getFreshnessStatus(daysOld);
+                const color = getCoverageColor(cell.received, cell.lost);
+                
+                const rectangle = L.rectangle(bounds, {
+                    color: color,
+                    fillColor: color,
+                    weight: 2,
+                    opacity: freshness.opacity,
+                    fillOpacity: freshness.opacity * 0.3,
+                    dashArray: freshness.dashArray
+                });
+                
+                const successRate = cell.received + cell.lost > 0 
+                    ? ((cell.received / (cell.received + cell.lost)) * 100).toFixed(1)
+                    : 0;
+                
+                // Build repeaters display
+                let repeatersHtml = 'None';
+                if (cell.repeaters && typeof cell.repeaters === 'object') {
+                    const repeaterList = Object.values(cell.repeaters).map(rep => {
+                        const escapedName = (rep.name || 'Unknown').replace(/'/g, "\\'");
+                        return `<span class="repeater-link" onclick="showRepeaterInfo('${escapedName}', ${rep.rssi}, ${rep.snr}, '${rep.lastSeen}')" title="Click for details">${rep.name}</span>`;
+                    });
+                    if (repeaterList.length > 0) {
+                        repeatersHtml = repeaterList.join(', ');
+                    }
+                }
+                
+                const popupContent = `
+                    <div class="popup-content">
+                        <div style="color: ${freshness.color}; font-weight: bold; margin-bottom: 8px;">
+                            ${freshness.label}
+                        </div>
+                        <div><span class="popup-label">Success Rate:</span> ${successRate}%</div>
+                        <div><span class="popup-label">Received:</span> ${Math.round(cell.received)}</div>
+                        <div><span class="popup-label">Lost:</span> ${Math.round(cell.lost)}</div>
+                        <div><span class="popup-label">Samples:</span> ${cell.samples}</div>
+                        <div><span class="popup-label">Repeaters:</span> ${repeatersHtml}</div>
+                        <div style="font-size: 10px; color: #888; margin-top: 4px;">Click repeater name for signal details</div>
+                        <div><span class="popup-label">Last Update:</span> ${new Date(cell.lastUpdate).toLocaleDateString()}</div>
+                    </div>
+                `;
+                
+                rectangle.bindPopup(popupContent);
+                coverageLayer.addLayer(rectangle);
+            });
+            
+            console.log('Re-aggregated to', Object.keys(aggregated).length, 'cells at precision', targetPrecision);
+        }
+        
+        // Geohash to bounds conversion
+        function geohashToBounds(hash) {
+            const bounds = Geohash.bounds(hash);
+            return [[bounds.sw.lat, bounds.sw.lon], [bounds.ne.lat, bounds.ne.lon]];
+        }
+        
+        // Color based on ping success rate (Option 2: Balanced with thresholds)
+        function getCoverageColor(received, lost) {
+            const total = received + lost;
+            
+            // No pings attempted here (just GPS tracking)
+            if (total === 0) {
+                return '#cccccc'; // Gray
+            }
+            
+            // Calculate success rate
+            const successRate = received / total;
+            
+            // Color based on success rate thresholds
+            if (successRate >= 0.80) {
+                return '#00ff00'; // Bright green - very reliable (80%+)
+            } else if (successRate >= 0.50) {
+                return '#88ff00'; // Yellow-green - usually works (50-80%)
+            } else if (successRate >= 0.30) {
+                return '#ffff00'; // Yellow - spotty (30-50%)
+            } else if (successRate >= 0.10) {
+                return '#ffaa00'; // Orange - rarely works (10-30%)
+            } else {
+                return '#ff0000'; // Red - dead zone (<10%)
+            }
+        }
+        
+        // Fallback: Color based on RSSI quality (if no ping data)
+        function getQualityColorFromRssi(avgRssi) {
+            if (avgRssi >= -70) return '#00ff00'; // Excellent (green)
+            if (avgRssi >= -85) return '#7fff00'; // Good (yellow-green)
+            if (avgRssi >= -95) return '#ffff00'; // Fair (yellow)
+            if (avgRssi >= -105) return '#ff8800'; // Poor (orange)
+            return '#ff0000'; // Very poor (red)
+        }
+        
+        // Calculate age in days
+        function ageInDays(timestamp) {
+            const now = new Date();
+            const sampleDate = new Date(timestamp);
+            const diffMs = now - sampleDate;
+            return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        }
+        
+        // Aggregate samples into coverage cells with smart weighting
+        function aggregateCoverage(samples) {
+            const coverageToSamples = {};
+            
+            // Group samples by coverage hash
+            samples.forEach(sample => {
+                const lat = sample.latitude || sample.lat;
+                const lng = sample.longitude || sample.lng;
+                
+                if (!lat || !lng) return;
+                
+                // Encode to geohash with user-selected precision
+                const hash = Geohash.encode(lat, lng, coveragePrecision);
+                
+                if (!coverageToSamples[hash]) {
+                    coverageToSamples[hash] = [];
+                }
+                coverageToSamples[hash].push(sample);
+            });
+            
+            const coverage = {};
+            
+            // Process each coverage area with smart weighting
+            Object.entries(coverageToSamples).forEach(([hash, samplesInArea]) => {
+                // Sort by timestamp (newest first)
+                samplesInArea.sort((a, b) => {
+                    const timeA = new Date(a.timestamp).getTime();
+                    const timeB = new Date(b.timestamp).getTime();
+                    return timeB - timeA;
+                });
+                
+                coverage[hash] = {
+                    hash: hash,
+                    samples: samplesInArea.length,
+                    received: 0,
+                    lost: 0,
+                    nodes: new Set()
+                };
+                
+                // Process samples with time-based weighting
+                samplesInArea.forEach((sample, i) => {
+                    // Determine ping success
+                    let pingSuccess = null;
+                    if (sample.pingSuccess === true || (sample.nodeId && sample.nodeId !== 'Unknown')) {
+                        pingSuccess = true;
+                    } else if (sample.pingSuccess === false || sample.nodeId === 'Unknown') {
+                        pingSuccess = false;
+                    }
+                    
+                    // Skip GPS-only samples
+                    if (pingSuccess === null) return;
+                    
+                    // Calculate age-based weight
+                    const age = ageInDays(sample.timestamp);
+                    let weight = 1.0;
+                    
+                    if (age > 30) {
+                        weight = 0.2; // Very old
+                    } else if (age > 7) {
+                        weight = 0.5; // Week-old
+                    } else if (age > 1) {
+                        weight = 0.8; // Day-old
+                    }
+                    
+                    // Check for contradictions with newer samples
+                    const newerSamples = samplesInArea.slice(0, Math.min(i, 10));
+                    let contradictions = 0;
+                    let agreements = 0;
+                    
+                    newerSamples.forEach(newer => {
+                        let newerPingSuccess = null;
+                        if (newer.pingSuccess === true || (newer.nodeId && newer.nodeId !== 'Unknown')) {
+                            newerPingSuccess = true;
+                        } else if (newer.pingSuccess === false || newer.nodeId === 'Unknown') {
+                            newerPingSuccess = false;
+                        }
+                        
+                        if (newerPingSuccess !== null) {
+                            if (newerPingSuccess !== pingSuccess) {
+                                contradictions++;
+                            } else {
+                                agreements++;
+                            }
+                        }
+                    });
+                    
+                    // Discount contradicted samples
+                    if (contradictions > agreements && contradictions >= 2) {
+                        weight *= 0.1;
+                    }
+                    
+                    // Apply weighted sample
+                    if (pingSuccess) {
+                        coverage[hash].received += weight;
+                        if (sample.nodeId && sample.nodeId !== 'Unknown') {
+                            coverage[hash].nodes.add(sample.nodeId);
+                        }
+                    } else {
+                        coverage[hash].lost += weight;
+                    }
+                });
+            });
+            
+            return Object.values(coverage);
+        }
+        
+        // Render coverage from samples (used for both initial load and resolution changes)
+        function renderCoverage(samples) {
+            // Clear existing coverage layer
+            coverageLayer.clearLayers();
+            
+            // Aggregate coverage with current precision
+            const coverage = aggregateCoverage(samples);
+            
+            console.log('Coverage cells:', coverage.length, 'at precision', coveragePrecision);
+            
+            // Draw coverage squares
+            coverage.forEach(cell => {
+                const bounds = geohashToBounds(cell.hash);
+                
+                // Use ping success/failure logic (matching Android app)
+                const color = getCoverageColor(cell.received, cell.lost);
+                
+                const rectangle = L.rectangle(bounds, {
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.3,
+                    weight: 1
+                });
+                
+                // Get unique first 2 chars of each node ID
+                const uniquePrefixes = Array.from(new Set(
+                    Array.from(cell.nodes).map(nodeId => nodeId.substring(0, 2))
+                ));
+                const nodePrefixes = uniquePrefixes.sort().join(', ');
+                
+                // Calculate success rate for popup (using weighted values)
+                const total = cell.received + cell.lost;
+                const successRate = total > 0 ? ((cell.received / total) * 100).toFixed(0) : 'N/A';
+                const reliabilityText = total > 0 ? `${successRate}%` : 'No ping data';
+                
+                let popupContent = `
+                    <div class="popup-content">
+                        <div><span class="popup-label">Samples:</span><strong>${cell.samples}</strong></div>
+                        <div><span class="popup-label">Success Rate:</span><strong>${reliabilityText}</strong></div>
+                        <div><span class="popup-label">Received:</span><strong style="color: #00ff00">${cell.received.toFixed(1)}</strong> / Lost: <strong style="color: #ff0000">${cell.lost.toFixed(1)}</strong></div>`;
+                
+                // Only show repeater info if at least one ping was received
+                if (cell.received > 0) {
+                    // Make each repeater prefix clickable
+                    const clickableRepeaters = uniquePrefixes.map(prefix => 
+                        `<span class="repeater-link" onclick="showRepeaterSignals('${prefix}', '${cell.hash}')">${prefix}</span>`
+                    ).join(', ');
+                    
+                    popupContent += `
+                        <div><span class="popup-label">Repeaters Heard:</span><strong>${uniquePrefixes.length}</strong></div>
+                        <div><span class="popup-label">Repeater IDs:</span>${clickableRepeaters || 'None'}</div>
+                        <div style="font-size: 10px; color: #888; margin-top: 4px;">Click repeater ID to see signal data</div>`;
+                }
+                
+                popupContent += `
+                    </div>
+                `;
+                
+                rectangle.bindPopup(popupContent);
+                coverageLayer.addLayer(rectangle);
+            });
+        }
+        
+        // Calculate age in days
+        function ageInDays(timestamp) {
+            const now = new Date();
+            const sampleDate = new Date(timestamp);
+            const diffMs = now - sampleDate;
+            return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        }
+        
+        // Get freshness status for a coverage cell
+        function getFreshnessStatus(daysOld) {
+            if (daysOld <= 7) {
+                return { label: '🟢 Live Coverage', color: '#00ff00', opacity: 1.0, dashArray: null };
+            } else if (daysOld <= 30) {
+                return { label: `🟡 Recent Coverage (${daysOld} days ago)`, color: '#ffff00', opacity: 0.8, dashArray: null };
+            } else {
+                return { label: `⚪ Last Known Coverage (${daysOld} days ago)`, color: '#888888', opacity: 0.6, dashArray: '5, 5' };
+            }
+        }
+        
+        // Fetch and display data
+        async function loadData() {
+            try {
+                const response = await fetch('/api/samples');
+                const data = await response.json();
+                
+                document.getElementById('loading').style.display = 'none';
+                
+                if (!data.coverage || Object.keys(data.coverage).length === 0) {
+                    console.log('No coverage data found');
+                    return;
+                }
+                
+                // Cache coverage for resolution changes (convert to old format for compatibility)
+                cachedSamples = data.coverage;
+                
+                // Check if user has changed resolution from default
+                const selector = document.getElementById('resolution-selector');
+                const userPrecision = parseInt(selector.value);
+                if (userPrecision !== 6) {
+                    // User changed resolution, use their preference
+                    coveragePrecision = userPrecision;
+                    renderCoverageAtPrecision(data.coverage, coveragePrecision);
+                    
+                    // Update stats and return early
+                    const uniqueNodes = new Set();
+                    let totalSamples = 0;
+                    Object.entries(data.coverage).forEach(([hash, cell]) => {
+                        if (cell.repeaters && typeof cell.repeaters === 'object') {
+                            Object.keys(cell.repeaters).forEach(nodeId => {
+                                uniqueNodes.add(nodeId.substring(0, 2));
+                            });
+                        }
+                        totalSamples += cell.samples || 0;
+                    });
+                    document.getElementById('total-samples').textContent = totalSamples;
+                    document.getElementById('unique-nodes').textContent = uniqueNodes.size;
+                    document.getElementById('last-update').textContent = new Date().toLocaleString();
+                    return;
+                }
+                
+                // Clear existing coverage layer
+                coverageLayer.clearLayers();
+                
+                // Track unique nodes and total samples
+                const uniqueNodes = new Set();
+                let totalSamples = 0;
+                
+                // Render coverage squares
+                Object.entries(data.coverage).forEach(([hash, cell]) => {
+                    const bounds = geohashToBounds(hash);
+                    const daysOld = ageInDays(cell.lastUpdate);
+                    const freshness = getFreshnessStatus(daysOld);
+                    
+                    // Get color based on success rate
+                    const color = getCoverageColor(cell.received, cell.lost);
+                    
+                    // Add nodes to unique set from repeaters object
+                    if (cell.repeaters && typeof cell.repeaters === 'object') {
+                        Object.keys(cell.repeaters).forEach(nodeId => {
+                            uniqueNodes.add(nodeId.substring(0, 2));
+                        });
+                    } else if (cell.nodes && Array.isArray(cell.nodes)) {
+                        // Backward compatibility with old format
+                        cell.nodes.forEach(node => uniqueNodes.add(node));
+                    }
+                    
+                    totalSamples += cell.samples || 0;
+                    
+                    const rectangle = L.rectangle(bounds, {
+                        color: color,
+                        fillColor: color,
+                        weight: 2,
+                        opacity: freshness.opacity,
+                        fillOpacity: freshness.opacity * 0.3,
+                        dashArray: freshness.dashArray
+                    });
+                    
+                    const successRate = cell.received + cell.lost > 0 
+                        ? ((cell.received / (cell.received + cell.lost)) * 100).toFixed(1)
+                        : 0;
+                    
+                    // Build repeaters display with clickable names
+                    let repeatersHtml = 'None';
+                    if (cell.repeaters && typeof cell.repeaters === 'object') {
+                        const repeaterList = Object.values(cell.repeaters).map(rep => {
+                            const rssiText = rep.rssi !== null ? `${rep.rssi} dBm` : 'N/A';
+                            const snrText = rep.snr !== null ? `${rep.snr} dB` : 'N/A';
+                            const escapedName = (rep.name || 'Unknown').replace(/'/g, "\\'");
+                            return `<span class="repeater-link" onclick="showRepeaterInfo('${escapedName}', ${rep.rssi}, ${rep.snr}, '${rep.lastSeen}')" title="Click for details">${rep.name}</span>`;
+                        });
+                        if (repeaterList.length > 0) {
+                            repeatersHtml = repeaterList.join(', ');
+                        }
+                    }
+                    
+                    const popupContent = `
+                        <div class="popup-content">
+                            <div style="color: ${freshness.color}; font-weight: bold; margin-bottom: 8px;">
+                                ${freshness.label}
+                            </div>
+                            <div><span class="popup-label">Success Rate:</span> ${successRate}%</div>
+                            <div><span class="popup-label">Received:</span> ${Math.round(cell.received)}</div>
+                            <div><span class="popup-label">Lost:</span> ${Math.round(cell.lost)}</div>
+                            <div><span class="popup-label">Samples:</span> ${cell.samples}</div>
+                            <div><span class="popup-label">Repeaters:</span> ${repeatersHtml}</div>
+                            <div style="font-size: 10px; color: #888; margin-top: 4px;">Click repeater name for signal details</div>
+                            <div><span class="popup-label">Last Update:</span> ${new Date(cell.lastUpdate).toLocaleDateString()}</div>
+                        </div>
+                    `;
+                    
+                    rectangle.bindPopup(popupContent);
+                    coverageLayer.addLayer(rectangle);
+                });
+                
+                // Update stats
+                document.getElementById('total-samples').textContent = totalSamples;
+                document.getElementById('unique-nodes').textContent = uniqueNodes.size;
+                document.getElementById('last-update').textContent = new Date().toLocaleString();
+                
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('loading').textContent = 'Error loading data. Check console.';
+            }
+        }
+        
+        // Modal functions
+        function closeModal(event) {
+            // Only close if clicking outside content or on close button
+            if (!event || event.target.id === 'signal-modal') {
+                document.getElementById('signal-modal').classList.remove('show');
+            }
+        }
+        
+        // Show repeater info modal
+        function showRepeaterInfo(name, rssi, snr, lastSeen) {
+            const modalTitle = document.getElementById('modal-title');
+            const modalBody = document.getElementById('modal-body');
+            
+            modalTitle.textContent = `Repeater: ${name}`;
+            
+            const rssiText = rssi !== null && rssi !== 'null' ? `${rssi} dBm` : 'N/A';
+            const snrText = snr !== null && snr !== 'null' ? `${snr} dB` : 'N/A';
+            const lastSeenDate = new Date(lastSeen).toLocaleString();
+            
+            const bodyContent = `
+                <div style="padding: 15px;">
+                    <div style="margin-bottom: 12px;">
+                        <div style="font-weight: 600; margin-bottom: 8px; font-size: 14px;">Last Signal Reading</div>
+                    </div>
+                    <div style="background: rgba(0, 230, 118, 0.15); padding: 12px; border-radius: 4px; margin-bottom: 12px;">
+                        <div style="margin: 8px 0;">
+                            <span style="color: #aaa;">Repeater Name:</span>
+                            <strong style="font-size: 15px; color: #00e676; margin-left: 8px;">${name}</strong>
+                        </div>
+                        <div style="margin: 8px 0;">
+                            <span style="color: #aaa;">RSSI:</span>
+                            <strong style="font-size: 15px; color: #00e676; margin-left: 8px;">${rssiText}</strong>
+                        </div>
+                        <div style="margin: 8px 0;">
+                            <span style="color: #aaa;">SNR:</span>
+                            <strong style="font-size: 15px; color: #00e676; margin-left: 8px;">${snrText}</strong>
+                        </div>
+                        <div style="margin: 8px 0;">
+                            <span style="color: #aaa;">Last Heard:</span>
+                            <strong style="font-size: 13px; color: #fff; margin-left: 8px;">${lastSeenDate}</strong>
+                        </div>
+                    </div>
+                    <div style="font-size: 11px; color: #888; text-align: center;">
+                        This is the most recent reading from this repeater in this coverage area.
+                    </div>
+                </div>
+            `;
+            
+            modalBody.innerHTML = bodyContent;
+            document.getElementById('signal-modal').classList.add('show');
+        }
+        
+        function showRepeaterSignals(repeaterPrefix, geohash) {
+            if (!cachedSamples) return;
+            
+            // Filter samples in this coverage area that heard this repeater
+            const samplesInArea = cachedSamples.filter(sample => {
+                const lat = sample.latitude || sample.lat;
+                const lng = sample.longitude || sample.lng;
+                if (!lat || !lng) return false;
+                
+                const sampleHash = Geohash.encode(lat, lng, coveragePrecision);
+                return sampleHash === geohash;
+            });
+            
+            // Find samples that heard this specific repeater (by prefix)
+            const repeaterSamples = samplesInArea.filter(sample => {
+                const nodeId = sample.nodeId || sample.path;
+                return nodeId && nodeId.toUpperCase().startsWith(repeaterPrefix.toUpperCase());
+            });
+            
+            // Filter out samples without RSSI/SNR data and sort by timestamp (newest first)
+            const samplesWithSignals = repeaterSamples
+                .filter(s => s.rssi !== null && s.rssi !== undefined)
+                .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            
+            if (samplesWithSignals.length === 0) {
+                alert('No signal data available for this repeater in this area');
+                return;
+            }
+            
+            // Calculate average signal values
+            const avgRssi = (samplesWithSignals.reduce((sum, s) => sum + (s.rssi || 0), 0) / samplesWithSignals.length).toFixed(1);
+            const avgSnr = samplesWithSignals.some(s => s.snr !== null && s.snr !== undefined)
+                ? (samplesWithSignals.filter(s => s.snr !== null && s.snr !== undefined).reduce((sum, s) => sum + (s.snr || 0), 0) / 
+                   samplesWithSignals.filter(s => s.snr !== null && s.snr !== undefined).length).toFixed(1)
+                : 'N/A';
+            
+            // Build modal content
+            const modalTitle = document.getElementById('modal-title');
+            const modalBody = document.getElementById('modal-body');
+            
+            modalTitle.textContent = `Repeater ${repeaterPrefix} - Signal Data`;
+            
+            let bodyContent = `
+                <div style="margin-bottom: 15px; padding: 10px; background: rgba(0, 230, 118, 0.15); border-radius: 4px;">
+                    <div style="font-weight: 600; margin-bottom: 8px;">Summary (${samplesWithSignals.length} samples)</div>
+                    <div style="font-size: 13px;"><span class="signal-label">Avg RSSI:</span><strong>${avgRssi} dBm</strong></div>
+                    <div style="font-size: 13px;"><span class="signal-label">Avg SNR:</span><strong>${avgSnr !== 'N/A' ? avgSnr + ' dB' : 'N/A'}</strong></div>
+                </div>
+                <div style="font-size: 12px; color: #aaa; margin-bottom: 8px;">Recent Samples (newest first):</div>
+            `;
+            
+            // Show up to 10 most recent samples
+            samplesWithSignals.slice(0, 10).forEach(sample => {
+                const timestamp = new Date(sample.timestamp).toLocaleString();
+                const nodeId = sample.nodeId || sample.path || 'Unknown';
+                const rssi = sample.rssi !== null && sample.rssi !== undefined ? `${sample.rssi} dBm` : 'N/A';
+                const snr = sample.snr !== null && sample.snr !== undefined ? `${sample.snr} dB` : 'N/A';
+                
+                bodyContent += `
+                    <div class="signal-entry">
+                        <div><span class="signal-label">Time:</span>${timestamp}</div>
+                        <div><span class="signal-label">Repeater:</span><strong>${nodeId}</strong></div>
+                        <div><span class="signal-label">RSSI:</span><strong style="color: #00e676;">${rssi}</strong></div>
+                        <div><span class="signal-label">SNR:</span><strong style="color: #00e676;">${snr}</strong></div>
+                    </div>
+                `;
+            });
+            
+            if (samplesWithSignals.length > 10) {
+                bodyContent += `<div style="text-align: center; color: #888; font-size: 11px; margin-top: 8px;">... and ${samplesWithSignals.length - 10} more</div>`;
+            }
+            
+            modalBody.innerHTML = bodyContent;
+            document.getElementById('signal-modal').classList.add('show');
+        }
+        
+        // Load data on page load
+        loadData();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(loadData, 30000);
+    </script>
+</body>
+</html>
